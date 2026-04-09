@@ -32,6 +32,17 @@
     <main>
       <section class="form-section">
         <h2>Add Expense</h2>
+        <div class="nl-section">
+          <div class="nl-label-row">
+            <label for="nl-input">✨ Describe your expense</label>
+            <span id="connection-status"></span>
+          </div>
+          <div class="nl-row">
+            <input type="text" id="nl-input" placeholder='e.g. "Coffee $4.50 yesterday" or "Uber to airport last Friday"' />
+            <button type="button" id="parse-btn" disabled>Parse with AI</button>
+          </div>
+        </div>
+        <hr class="divider" />
         <form id="expense-form">
           <div class="form-row">
             <div class="form-group">

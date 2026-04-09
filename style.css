@@ -163,6 +163,85 @@ input:focus, select:focus {
   background: var(--card-bg);
 }
 
+/* Natural Language Section */
+.nl-section {
+  margin-bottom: 16px;
+}
+
+.nl-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.nl-label-row label {
+  margin-bottom: 0;
+}
+
+#connection-status {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inline-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: #4f46e5;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.inline-btn:hover {
+  color: #4338ca;
+}
+
+.nl-row {
+  display: flex;
+  gap: 8px;
+}
+
+.nl-row input {
+  flex: 1;
+}
+
+#parse-btn {
+  padding: 10px 16px;
+  background: #4f46e5;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+
+#parse-btn:hover:not(:disabled) {
+  background: #4338ca;
+}
+
+#parse-btn:disabled {
+  background: var(--input-border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--input-border);
+  margin: 20px 0;
+}
+
 button[type="submit"] {
   width: 100%;
   padding: 11px;

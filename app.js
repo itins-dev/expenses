@@ -1,6 +1,80 @@
 const STORAGE_KEY = 'expenses';
 const THEME_KEY = 'theme';
 
+// Pollinations BYOP — optional AI features
+const APP_KEY = ''; // Optional: paste your pk_... app key from enter.pollinations.ai
+const POLLINATIONS_KEY_STORAGE = 'pollinations_api_key';
+const POLLINATIONS_AUTH_BASE = 'https://enter.pollinations.ai/authorize';
+const POLLINATIONS_API = 'https://gen.pollinations.ai/v1/chat/completions';
+const AI_MODEL = 'gemini-fast';
+
+function getApiKey() { return localStorage.getItem(POLLINATIONS_KEY_STORAGE); }
+function isConnected() { return !!getApiKey(); }
+
+function initiateByop() {
+  const params = new URLSearchParams({ redirect_url: location.href });
+  if (APP_KEY) params.set('app_key', APP_KEY);
+  location.href = `${POLLINATIONS_AUTH_BASE}?${params}`;
+}
+
+function handleByopCallback() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const key = hash.get('api_key');
+  if (key) {
+    localStorage.setItem(POLLINATIONS_KEY_STORAGE, key);
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+function disconnectByop() {
+  localStorage.removeItem(POLLINATIONS_KEY_STORAGE);
+  updateConnectionUI();
+}
+
+function updateConnectionUI() {
+  const connected = isConnected();
+  document.getElementById('parse-btn').disabled = !connected;
+  const status = document.getElementById('connection-status');
+  if (connected) {
+    status.innerHTML = '<span style="color:#22c55e">●</span> Connected · <button class="inline-btn" id="disconnect-btn">Disconnect</button>';
+    document.getElementById('disconnect-btn').addEventListener('click', disconnectByop);
+  } else {
+    status.innerHTML = '<button class="inline-btn" id="connect-btn">Connect with Pollinations 🌼</button>';
+    document.getElementById('connect-btn').addEventListener('click', initiateByop);
+  }
+}
+
+async function parseExpenseWithAI(text) {
+  const today = new Date().toISOString().split('T')[0];
+  const response = await fetch(POLLINATIONS_API, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${getApiKey()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: `You are an expense parser. Extract expense info from natural language and return ONLY a JSON object with:
+- description: string (short, clean description, title case)
+- amount: number (positive float) or null if unclear
+- category: string (exactly one of: Food, Transport, Housing, Entertainment, Health, Shopping, Other)
+- date: string (YYYY-MM-DD) — today is ${today}
+
+If the date is relative (e.g. yesterday, last Friday), calculate the absolute date. If unclear, use today.`,
+        },
+        { role: 'user', content: text },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`API error ${response.status}`);
+  const data = await response.json();
+  return JSON.parse(data.choices[0].message.content);
+}
+
 // Dark mode
 function applyTheme(dark) {
   document.body.classList.toggle('dark', dark);
@@ -19,6 +93,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const isDark = !document.body.classList.contains('dark');
     applyTheme(isDark);
     localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+  });
+
+  handleByopCallback();
+  updateConnectionUI();
+
+  document.getElementById('parse-btn').addEventListener('click', async () => {
+    const text = document.getElementById('nl-input').value.trim();
+    if (!text) return;
+    const btn = document.getElementById('parse-btn');
+    btn.textContent = 'Parsing...';
+    btn.disabled = true;
+    try {
+      const parsed = await parseExpenseWithAI(text);
+      if (parsed.description) document.getElementById('description').value = parsed.description;
+      if (parsed.amount != null) document.getElementById('amount').value = parsed.amount;
+      if (parsed.category) document.getElementById('category').value = parsed.category;
+      if (parsed.date) document.getElementById('date').value = parsed.date;
+      document.getElementById('nl-input').value = '';
+    } catch (err) {
+      alert('Failed to parse expense. Please try again.');
+      console.error(err);
+    } finally {
+      btn.textContent = 'Parse with AI';
+      btn.disabled = false;
+    }
   });
 });
 
