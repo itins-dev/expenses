@@ -34,6 +34,7 @@ function disconnectByop() {
 function updateConnectionUI() {
   const connected = isConnected();
   document.getElementById('parse-btn').disabled = !connected;
+  document.getElementById('insights-btn').disabled = !connected;
   const status = document.getElementById('connection-status');
   if (connected) {
     status.innerHTML = '<span style="color:#22c55e">●</span> Connected · <button class="inline-btn" id="disconnect-btn">Disconnect</button>';
@@ -75,6 +76,55 @@ If the date is relative (e.g. yesterday, last Friday), calculate the absolute da
   return JSON.parse(data.choices[0].message.content);
 }
 
+async function getSpendingInsights(expenses) {
+  const today = new Date().toISOString().split('T')[0];
+  const total = expenses.reduce((s, e) => s + Number(e.amount), 0).toFixed(2);
+
+  // Build a compact summary to keep tokens low
+  const byCategory = {};
+  expenses.forEach(e => {
+    byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amount);
+  });
+  const categorySummary = Object.entries(byCategory)
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat, amt]) => `${cat}: $${amt.toFixed(2)}`)
+    .join(', ');
+
+  const response = await fetch(POLLINATIONS_API, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${getApiKey()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      messages: [
+        {
+          role: 'system',
+          content: `You are a personal finance assistant. Analyze the user's expense data and return 4–6 concise bullet points (plain text, start each with "• "). Cover: top categories, notable patterns, any concern, and one actionable tip. Be specific with numbers. Today is ${today}.`,
+        },
+        {
+          role: 'user',
+          content: `Total spent: $${total}\nTransactions: ${expenses.length}\nBy category: ${categorySummary}\nFull data: ${JSON.stringify(expenses.map(e => ({ amount: e.amount, category: e.category, date: e.date })))}`,
+        },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`API error ${response.status}`);
+  const data = await response.json();
+  return data.choices[0].message.content.trim();
+}
+
+function renderInsights(text) {
+  const panel = document.getElementById('insights-panel');
+  const content = document.getElementById('insights-content');
+  // Convert "• item" lines to an HTML list
+  const lines = text.split('\n').filter(l => l.trim());
+  const items = lines.map(l => `<li>${escapeHtml(l.replace(/^[•\-*]\s*/, ''))}</li>`).join('');
+  content.innerHTML = `<ul>${items}</ul>`;
+  panel.classList.remove('hidden');
+}
+
 // Dark mode
 function applyTheme(dark) {
   document.body.classList.toggle('dark', dark);
@@ -97,6 +147,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   handleByopCallback();
   updateConnectionUI();
+
+  document.getElementById('insights-btn').addEventListener('click', async () => {
+    const expenses = loadExpenses();
+    if (expenses.length === 0) return;
+    const btn = document.getElementById('insights-btn');
+    const content = document.getElementById('insights-content');
+    const panel = document.getElementById('insights-panel');
+    btn.textContent = '⏳ Analyzing...';
+    btn.disabled = true;
+    panel.classList.remove('hidden');
+    content.innerHTML = '<span class="insights-loading">Analyzing your spending...</span>';
+    try {
+      const text = await getSpendingInsights(expenses);
+      renderInsights(text);
+    } catch (err) {
+      content.innerHTML = '<span class="insights-loading">Failed to generate insights. Please try again.</span>';
+      console.error(err);
+    } finally {
+      btn.textContent = '✨ Insights';
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('insights-close').addEventListener('click', () => {
+    document.getElementById('insights-panel').classList.add('hidden');
+  });
 
   document.getElementById('parse-btn').addEventListener('click', async () => {
     const text = document.getElementById('nl-input').value.trim();

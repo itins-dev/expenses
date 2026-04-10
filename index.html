@@ -90,8 +90,17 @@
               <option value="Shopping">Shopping</option>
               <option value="Other">Other</option>
             </select>
+            <button type="button" id="insights-btn" disabled>✨ Insights</button>
             <button id="clear-all" class="btn-danger">Clear All</button>
           </div>
+        </div>
+
+        <div id="insights-panel" class="insights-panel hidden">
+          <div class="insights-header">
+            <span class="insights-title">✨ AI Spending Insights</span>
+            <button id="insights-close" class="inline-btn">✕ Close</button>
+          </div>
+          <div id="insights-content" class="insights-content"></div>
         </div>
 
         <div id="expense-list">
